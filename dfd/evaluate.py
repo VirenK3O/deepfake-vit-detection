@@ -151,6 +151,10 @@ def main():
         f"{args.out}/frames_ablation.csv", index=False)
     pd.concat(all_videos).to_csv(f"{args.out}/video_scores.csv", index=False)
 
+    # Thresholds chosen on FF++ validation, used by the demo app
+    thresholds = metrics.drop_duplicates("run").set_index("run").threshold.astype(float).to_dict()
+    json.dump(thresholds, open(f"{args.out}/thresholds.json", "w"), indent=1)
+
     infos = [json.load(open(p)) for p in sorted(glob.glob(f"{args.preds}/info_*.json"))]
     if infos:
         pd.DataFrame(infos).to_csv(f"{args.out}/training_runs.csv", index=False)
