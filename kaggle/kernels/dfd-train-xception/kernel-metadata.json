@@ -1,0 +1,20 @@
+{
+  "id": "virenkadam/dfd-train-xception",
+  "title": "dfd-train-xception",
+  "code_file": "run.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": [
+    "virenkadam/dfd-code"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [
+    "virenkadam/dfd-extract-trainval",
+    "virenkadam/dfd-extract-test",
+    "virenkadam/dfd-extract-celeb-rest"
+  ]
+}
