@@ -1,0 +1,20 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Data, crops, model weights and other large files stay out of git
+data/
+crops/
+*.zip
+*.pt
+*.pth
+*.mp4
+results/predictions/
+
+# Secrets
+kaggle.json
+access_token
+.env
+
+.DS_Store
