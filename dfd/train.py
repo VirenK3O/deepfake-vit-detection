@@ -15,6 +15,7 @@ import json
 import math
 import os
 import random
+import shutil
 import time
 import zipfile
 
@@ -200,7 +201,7 @@ def train_one(args, crops, seed, device):
             "params_trained": sum(p.numel() for p in model.parameters() if p.requires_grad)}
     json.dump(info, open(f"{args.out}/info_{run}.json", "w"), indent=1)
     if args.save_model:
-        os.replace(ckpt, f"{args.out}/{run}.pt")
+        shutil.copy(ckpt, f"{args.out}/{run}.pt")    # copy, not move: /tmp and the output folder are different disks
     print(info, flush=True)
 
 
