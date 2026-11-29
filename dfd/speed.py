@@ -26,18 +26,24 @@ def gflops(model):
     return counter.get_total_flops() / 2 / 1e9     # multiply-adds, the number papers usually report
 
 
+def sync(device):
+    """Wait until the GPU has really finished, otherwise the time is too short."""
+    if device == "cuda":
+        torch.cuda.synchronize()
+    elif device == "mps":
+        torch.mps.synchronize()
+
+
 @torch.no_grad()
 def crops_per_second(model, device, batch, repeats):
     x = torch.randn(batch, 3, config.IMG_SIZE, config.IMG_SIZE, device=device)
     for _ in range(3):                              # warm-up
         model(x)
-    if device == "cuda":
-        torch.cuda.synchronize()
+    sync(device)
     start = time.time()
     for _ in range(repeats):
         model(x)
-    if device == "cuda":
-        torch.cuda.synchronize()
+    sync(device)
     seconds = (time.time() - start) / repeats
     return batch / seconds, seconds * 1000
 

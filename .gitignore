@@ -10,7 +10,7 @@ crops/
 *.pt
 *.pth
 *.mp4
-results/predictions/
+results/predictions/pred_*.csv   # per-crop scores, 11 MB each (summaries are in results/)
 
 # Secrets
 kaggle.json
@@ -18,3 +18,4 @@ access_token
 .env
 
 .DS_Store
+*.log
