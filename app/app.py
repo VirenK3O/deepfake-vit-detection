@@ -3,6 +3,11 @@
 Pipeline (the same as training): 16 evenly spaced frames -> MTCNN face crop
 -> model -> fake probability per frame -> mean over frames -> verdict.
 
+Verdict: FAKE if the mean is above the model's threshold (chosen on FF++
+validation), UNCERTAIN if it is between 0.5 and that threshold, REAL below 0.5.
+The threshold was chosen on FF++ only, so for videos from other sources it is
+often too strict; the UNCERTAIN band makes that visible instead of hiding it.
+
 Run from the repository folder:
     python app/app.py
 then open http://127.0.0.1:7860 in a browser.
@@ -30,6 +35,7 @@ from dfd.faces import FaceCropper, read_frames          # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEVICE = "mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu"
 NAMES = {"deit_small": "DeiT-Small (ViT)", "mobilevit_s": "MobileViT-S (ViT)", "xception": "XceptionNet (CNN baseline)"}
+DEFAULT = "mobilevit_s_s0"            # best model on unseen datasets (Celeb-DF v2, DFDC)
 
 cropper = FaceCropper("cpu")          # MTCNN is small; the CPU is fine and avoids MPS issues
 thresholds = {}
@@ -70,23 +76,44 @@ def score_faces(run, faces):
     return scores, time.time() - start
 
 
+def verdict_of(score, threshold):
+    if score >= threshold:
+        return "FAKE"
+    if score >= 0.5:
+        return "UNCERTAIN (leans fake)"
+    return "REAL"
+
+
+def compare_all(faces):
+    """Verdict of every downloaded model on the same face crops."""
+    rows = ["| Model | Mean fake score | Threshold | Frames above threshold | Verdict |", "|---|---|---|---|---|"]
+    for label, run in available_models().items():
+        scores, _ = score_faces(run, faces)
+        t = thresholds.get(run, 0.5)
+        rows.append(f"| {label} | {scores.mean():.2f} | {t:.2f} | {(scores >= t).sum()} of {len(scores)} | "
+                    f"{verdict_of(float(scores.mean()), t)} |")
+    return "\n".join(rows)
+
+
 def analyse(frames, model_label):
     if not frames:
-        return "Could not read the file.", None, None, ""
+        return "Could not read the file.", None, None, "", ""
     run = available_models()[model_label]
     t0 = time.time()
     crops = [(c, i) for i, (c, _) in enumerate(cropper.crops(frames)) if c is not None]
     detect_time = time.time() - t0
     if not crops:
-        return "No face found.", None, None, ""
+        return "No face found.", None, None, "", ""
 
     faces = [c for c, _ in crops]
     scores, model_time = score_faces(run, faces)
     threshold = thresholds.get(run, 0.5)
     fake_prob = float(scores.mean())
-    is_fake = fake_prob >= threshold
-    verdict = (f"## {'FAKE' if is_fake else 'REAL'}\n"
-               f"Fake probability: **{fake_prob:.2f}** (threshold {threshold:.2f}, chosen on FF++ validation)  \n"
+    flagged = int((scores >= threshold).sum())
+    verdict = (f"## {verdict_of(fake_prob, threshold)}\n"
+               f"Mean fake probability: **{fake_prob:.2f}** (FAKE above {threshold:.2f}, "
+               f"UNCERTAIN from 0.50 to {threshold:.2f}, REAL below 0.50)  \n"
+               f"Frames that look fake: **{flagged} of {len(faces)}**  \n"
                f"Frames with a face: {len(faces)} of {len(frames)}")
 
     gallery = [(face, f"frame {i}: {s:.2f}") for (face, i), s in zip(crops, scores)]
@@ -101,18 +128,18 @@ def analyse(frames, model_label):
     speed = (f"Model: {len(faces) / model_time:.0f} face crops per second on {DEVICE.upper()}  \n"
              f"Face detection (MTCNN, CPU): {len(frames) / detect_time:.1f} frames per second  \n"
              f"End to end: {len(frames) / (detect_time + model_time):.1f} frames per second")
-    return verdict, gallery, fig, speed
+    return verdict, gallery, fig, speed, compare_all(faces)
 
 
 def analyse_video(video, model_label):
     if video is None:
-        return "Upload a video first.", None, None, ""
+        return "Upload a video first.", None, None, "", ""
     return analyse(read_frames(video, config.TRAIN_FRAMES), model_label)
 
 
 def analyse_image(image, model_label):
     if image is None:
-        return "Upload a photo first.", None, None, ""
+        return "Upload a photo first.", None, None, "", ""
     return analyse([np.array(image.convert("RGB"))], model_label)
 
 
@@ -122,7 +149,8 @@ with gr.Blocks(title="Deepfake detector") as demo:
                 "Upload a short video or a photo of a face.")
     if not models:
         gr.Markdown("**No model weights found.** Put the .pt files from training in the `models/` folder.")
-    choice = gr.Dropdown(list(models), value=next(iter(models), None), label="Model")
+    default = next((label for label, run in models.items() if run == DEFAULT), next(iter(models), None))
+    choice = gr.Dropdown(list(models), value=default, label="Model")
     with gr.Tab("Video"):
         video = gr.Video(label="Video")
         video_button = gr.Button("Analyse video", variant="primary")
@@ -133,8 +161,9 @@ with gr.Blocks(title="Deepfake detector") as demo:
     with gr.Row():
         chart = gr.Plot(label="Fake probability per frame")
         speed = gr.Markdown()
+    compare = gr.Markdown(label="All models")
     gallery = gr.Gallery(label="Face crops the model saw", columns=8, height="auto")
-    outputs = [verdict, gallery, chart, speed]
+    outputs = [verdict, gallery, chart, speed, compare]
     video_button.click(analyse_video, [video, choice], outputs)
     image_button.click(analyse_image, [image, choice], outputs)
 
