@@ -10,13 +10,40 @@ models are fast enough for real-time use.
 
 ```
 video -> 16 evenly spaced frames -> MTCNN face crop (224x224) -> model -> fake probability per frame
-      -> mean over frames -> REAL / FAKE
+      -> mean over frames -> REAL / UNCERTAIN / FAKE
 ```
 
 ## Results
 
 <!-- RESULTS -->
-Results are filled in from `results/metrics_summary.csv` once training has finished.
+Video-level AUC (mean ± std over 3 seeds, 16 frames per video). Trained on FF++ c23 only; Celeb-DF v2 and
+DFDC are never seen in training. c40* = FF++ c23 test videos re-encoded with H.264 CRF 40.
+
+| Model | Params | FF++ c23 | FF++ c40* | Celeb-DF v2 | DFDC |
+|---|---|---|---|---|---|
+| XceptionNet (CNN) | 20.8M | 0.989 ± 0.001 | 0.847 ± 0.014 | 0.850 ± 0.026 | 0.835 ± 0.007 |
+| DeiT-Small (ViT) | 21.7M | 0.979 ± 0.004 | **0.901 ± 0.002** | 0.821 ± 0.015 | 0.844 ± 0.026 |
+| MobileViT-S (hybrid ViT) | 4.9M | **0.991 ± 0.000** | 0.843 ± 0.011 | **0.867 ± 0.013** | **0.873 ± 0.011** |
+
+- MobileViT-S has the best AUC on the unseen datasets with a quarter of the parameters, but its 95% bootstrap
+  intervals overlap with XceptionNet's, so the difference is not significant at these test sizes.
+- DeiT-Small is the most robust to heavy compression (c40*) but the weakest on Celeb-DF v2.
+- Ablations (DeiT-Small, FF++ c23 / Celeb-DF / DFDC): linear probe 0.703 / 0.643 / 0.538; trained from
+  scratch 0.528 / 0.608 / 0.391. ImageNet pretraining and full fine-tuning are essential.
+- 16 frames per video is enough: 32 frames adds at most a few thousandths of AUC.
+- Our XceptionNet frame AUC (0.980 / 0.775 / 0.763) is close to the DeepfakeBench numbers (0.964 / 0.737 / 0.708).
+- The threshold chosen on FF++ validation is too strict for unseen datasets: many unseen fakes score below it
+  even though the AUC is high. The demo therefore also reports an UNCERTAIN band (see Demo).
+
+Speed (face crops per second, batch size 1):
+
+| Model | GFLOPs | T4 GPU | Kaggle CPU | Apple M4 GPU | Apple M4 CPU |
+|---|---|---|---|---|---|
+| XceptionNet | 4.55 | 155 | 8 | 119 | 49 |
+| DeiT-Small | 4.24 | 159 | 16 | 186 | 67 |
+| MobileViT-S | 1.42 | 114 | 20 | 192 | 30 |
+
+![Video AUC per test set](results/figures/auc_by_test_set.png)
 <!-- /RESULTS -->
 
 ## Repository layout
@@ -128,6 +155,7 @@ Expected outputs in `results/`:
 | `frames_ablation.csv` | Video AUC with 4, 8, 16 and 32 frames per video |
 | `training_runs.csv` | Best epoch, validation AUC, training time and size of every run |
 | `thresholds.json` | Decision threshold of each run, chosen on FF++ validation only |
+| `video_scores.csv` | Score of every test video, for the ROC curves (not in git, 13 MB) |
 | `speed_*.csv` | Parameters, GFLOPs, latency and crops per second |
 | `figures/` | Figures used in the paper |
 
@@ -139,8 +167,13 @@ Put the weights (`deit_small_s0.pt`, `mobilevit_s_s0.pt`, `xception_s0.pt`) in `
 python app/app.py
 ```
 
-Open http://127.0.0.1:7860, pick a model, and upload a short video or a photo with a face. The app shows
-REAL or FAKE with the fake probability, the score of every frame, the face crops the model saw, and the speed.
+Open http://127.0.0.1:7860, pick a model (MobileViT-S by default, the best on unseen data), and upload a
+short video or a photo with a face. The app shows:
+
+- the verdict: **FAKE** if the mean fake probability is above the model's FF++ validation threshold,
+  **UNCERTAIN (leans fake)** if it is between 0.5 and that threshold, **REAL** below 0.5;
+- how many frames look fake, a chart of every frame's score and the face crops the model saw;
+- the verdict of every downloaded model on the same faces, and the speed on your computer.
 
 ## Training details
 
