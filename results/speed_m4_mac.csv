@@ -1,0 +1,7 @@
+model,params_m,gflops,device,latency_ms_batch1,fps_batch1,fps_batch32
+xception,20.81,4.55,cpu,20.26,49.36,8.42
+xception,20.81,4.55,mps,8.43,118.62,144.24
+deit_small,21.67,4.6,cpu,14.83,67.45,81.9
+deit_small,21.67,4.6,mps,5.36,186.42,247.28
+mobilevit_s,4.94,1.52,cpu,32.92,30.37,21.11
+mobilevit_s,4.94,1.52,mps,5.21,191.81,224.15

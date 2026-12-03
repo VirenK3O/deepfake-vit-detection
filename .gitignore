@@ -10,7 +10,9 @@ crops/
 *.pt
 *.pth
 *.mp4
-results/predictions/pred_*.csv   # per-crop scores, 11 MB each (summaries are in results/)
+# Per-crop and per-video scores are 11-13 MB each; dfd/evaluate.py rebuilds the summaries from them
+results/predictions/pred_*.csv
+results/video_scores.csv
 
 # Secrets
 kaggle.json
@@ -19,3 +21,4 @@ access_token
 
 .DS_Store
 *.log
+.claude/

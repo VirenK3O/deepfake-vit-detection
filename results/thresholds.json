@@ -1,0 +1,14 @@
+{
+ "deit_small_probe_s0": 0.428686774375,
+ "deit_small_s0": 0.8072661518750001,
+ "deit_small_s1": 0.8285258653124999,
+ "deit_small_s2": 0.684443485375,
+ "deit_small_scratch_s0": 0.55903782875,
+ "mobilevit_s_s0": 0.7793935750000001,
+ "mobilevit_s_s1": 0.7836380993750001,
+ "mobilevit_s_s2": 0.7628825885625,
+ "mobilevit_s_scratch_s0": 0.66836579,
+ "xception_s0": 0.758636609375,
+ "xception_s1": 0.812026829375,
+ "xception_s2": 0.8129168247375
+}

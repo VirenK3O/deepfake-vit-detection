@@ -21,24 +21,24 @@ LABELS = {"xception": "XceptionNet", "deit_small": "DeiT-Small", "mobilevit_s": 
 MAIN = ["xception", "deit_small", "mobilevit_s"]
 COLORS = {"xception": "#6b6b6b", "deit_small": "#2a78d6", "mobilevit_s": "#eb6834"}
 SETS = {"ffpp_test": "FF++ c23", "ffpp_test_c40": "FF++ c40", "celeb_test": "Celeb-DF v2", "dfdc": "DFDC"}
+SHORT = {"ffpp_test": "FF++\nc23", "ffpp_test_c40": "FF++\nc40", "celeb_test": "Celeb-DF\nv2", "dfdc": "DFDC"}
 
 plt.rcParams.update({"font.family": "serif", "font.size": 9, "axes.spines.top": False, "axes.spines.right": False})
 
 
 def auc_bars(summary, out):
     """Video-level AUC of the three main models on every test set (mean and std over seeds)."""
-    fig, ax = plt.subplots(figsize=(3.5, 2.4))
+    fig, ax = plt.subplots(figsize=(3.5, 2.6))
     x = np.arange(len(SETS))
     width = 0.26
     for i, model in enumerate(MAIN):
         rows = summary[summary.config == model].set_index("set").reindex(list(SETS))
         ax.bar(x + (i - 1) * width, rows.video_auc_mean, width, yerr=rows.video_auc_std.fillna(0),
                color=COLORS[model], label=LABELS[model], capsize=2)
-    ax.set_xticks(x, list(SETS.values()))
+    ax.set_xticks(x, [SHORT[k] for k in SETS], fontsize=8)
     ax.set_ylabel("Video-level AUC")
-    ax.set_ylim(0.4, 1.0)
-    ax.axhline(0.5, color="black", linewidth=0.6, linestyle=":")
-    ax.legend(frameon=False, fontsize=7, loc="upper right")
+    ax.set_ylim(0.5, 1.0)
+    ax.legend(frameon=False, fontsize=7, ncol=3, loc="lower center", bbox_to_anchor=(0.5, 1.0))
     fig.tight_layout()
     fig.savefig(out, dpi=300)
     plt.close(fig)
@@ -92,7 +92,7 @@ def training_curves(pred_dir, out):
             h = pd.read_csv(path)
             ax.plot(h.epoch, h.val_auc, marker="o", markersize=3, color=COLORS[model], label=LABELS[model])
     ax.set_xlabel("Epoch")
-    ax.set_ylabel("FF++ validation AUC (frame)")
+    ax.set_ylabel("Validation AUC")
     ax.legend(frameon=False, fontsize=7)
     fig.tight_layout()
     fig.savefig(out, dpi=300)

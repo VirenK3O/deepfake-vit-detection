@@ -1,0 +1,12 @@
+{
+ "run": "deit_small_s2",
+ "model": "deit_small",
+ "seed": 2,
+ "probe": false,
+ "pretrained": true,
+ "best_epoch": 8,
+ "best_val_auc": 0.9655640056215998,
+ "train_minutes": 43.98080721298854,
+ "params_total": 21666049,
+ "params_trained": 21666049
+}

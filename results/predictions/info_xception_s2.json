@@ -1,0 +1,12 @@
+{
+ "run": "xception_s2",
+ "model": "xception",
+ "seed": 2,
+ "probe": false,
+ "pretrained": true,
+ "best_epoch": 10,
+ "best_val_auc": 0.9816010653554926,
+ "train_minutes": 76.47680333455403,
+ "params_total": 20809001,
+ "params_trained": 20809001
+}
