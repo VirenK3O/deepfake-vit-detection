@@ -22,6 +22,7 @@ src/
   train.py           step 4  fine-tune on FF++ train, select on FF++ val, freeze the decision threshold on val
   evaluate.py        step 5  one evaluation per test set: AUC, balanced acc., precision, recall, F1, PR-AUC, bootstrap CI
   demo.py            score one video: verdict, timing, contact sheet
+app/app.py           web app for the live demo (Gradio)
   speed.py           parameters, FLOPs, latency, FPS (CPU and GPU)
   aggregate.py       step 6  tables and figures from results/
 splits/              official FaceForensics++ train/val/test source-video lists (from ondyari/FaceForensics)
@@ -119,6 +120,15 @@ python -m src.demo --video clip.mp4 --run runs/mobilevit_s_s0 [runs/deit_small_s
 ```
 
 It samples 16 frames, crops faces with MTCNN, scores each crop, prints the verdict (mean frame probability against the threshold frozen on FF++ validation: FAKE or REAL), the model time and crops/s, and saves a contact sheet of the crops (`demo.png`). The same cell is at the end of the Kaggle notebook.
+
+Web app (the live demo in class): upload a video or a photo in the browser.
+
+```bash
+pip install gradio facenet-pytorch
+python app/app.py          # then open http://127.0.0.1:7860
+```
+
+It uses the same frames, face crops and models as `src.demo` (all runs found in `runs/`, MobileViT-S seed 0 by default) and shows the verdict, the fake probability of every frame, the face crops, the speed, and a table with the verdict of every model. Because the threshold is frozen on FF++ validation and is often too strict on other sources, a mean between 0.5 and the threshold is shown as UNCERTAIN instead of REAL.
 
 ## Results
 
