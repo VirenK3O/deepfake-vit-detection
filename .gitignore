@@ -11,7 +11,6 @@ kaggle.json
 
 # local environment and old local outputs
 .venv/
-.claude/
 models/
 results/predictions/
 results/video_scores.csv
