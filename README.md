@@ -1,190 +1,146 @@
 # Real-Time Deepfake Detection Using Vision Transformers
 
-CECS 551 (CSULB) course project. Team: Yuktha, Sri Sai Peddi, Viren Kadam, Anikait Komatireddy.
+CECS 551 term project (team: Yuktha, Sri Sai Peddi, Viren Kadam, Anikait Komatireddy).
 
-We train two small vision transformers (DeiT-Small and MobileViT-S) and a CNN baseline (XceptionNet)
-to tell real face videos from deepfakes. All models are trained on FaceForensics++ (c23) only and then
-tested, without retraining, on FaceForensics++, Celeb-DF v2 and DFDC. This cross-dataset test shows
-whether a detector works on deepfakes it has never seen. We also measure speed, to check whether the
-models are fast enough for real-time use.
+We compare a CNN baseline (**XceptionNet**) with two lightweight transformers (**DeiT-Small** and **MobileViT-S**) for
+video-level deepfake detection on face crops. All models are fine-tuned from ImageNet weights on **FaceForensics++ (c23)** only and then
+tested, without retraining, on FF++ (in-dataset) and on **Celeb-DF v2** and the **DFDC public sample** (cross-dataset).
+The question is whether a transformer matches or beats the CNN on unseen datasets while meeting a real-time speed target.
 
-```
-video -> 16 evenly spaced frames -> MTCNN face crop (224x224) -> model -> fake probability per frame
-      -> mean over frames -> REAL / UNCERTAIN / FAKE
-```
-
-## Results
-
-<!-- RESULTS -->
-Video-level AUC (mean ± std over 3 seeds, 16 frames per video). Trained on FF++ c23 only; Celeb-DF v2 and
-DFDC are never seen in training. c40* = FF++ c23 test videos re-encoded with H.264 CRF 40.
-
-| Model | Params | FF++ c23 | FF++ c40* | Celeb-DF v2 | DFDC |
-|---|---|---|---|---|---|
-| XceptionNet (CNN) | 20.8M | 0.989 ± 0.001 | 0.847 ± 0.014 | 0.850 ± 0.026 | 0.835 ± 0.007 |
-| DeiT-Small (ViT) | 21.7M | 0.979 ± 0.004 | **0.901 ± 0.002** | 0.821 ± 0.015 | 0.844 ± 0.026 |
-| MobileViT-S (hybrid ViT) | 4.9M | **0.991 ± 0.000** | 0.843 ± 0.011 | **0.867 ± 0.013** | **0.873 ± 0.011** |
-
-- MobileViT-S has the best AUC on the unseen datasets with a quarter of the parameters, but its 95% bootstrap
-  intervals overlap with XceptionNet's, so the difference is not significant at these test sizes.
-- DeiT-Small is the most robust to heavy compression (c40*) but the weakest on Celeb-DF v2.
-- Ablations (DeiT-Small, FF++ c23 / Celeb-DF / DFDC): linear probe 0.703 / 0.643 / 0.538; trained from
-  scratch 0.528 / 0.608 / 0.391. ImageNet pretraining and full fine-tuning are essential.
-- 16 frames per video is enough: 32 frames adds at most a few thousandths of AUC.
-- Our XceptionNet frame AUC (0.980 / 0.775 / 0.763) is close to the DeepfakeBench numbers (0.964 / 0.737 / 0.708).
-- The threshold chosen on FF++ validation is too strict for unseen datasets: many unseen fakes score below it
-  even though the AUC is high. The demo therefore also reports an UNCERTAIN band (see Demo).
-
-Speed (face crops per second, batch size 1):
-
-| Model | GFLOPs | T4 GPU | Kaggle CPU | Apple M4 GPU | Apple M4 CPU |
-|---|---|---|---|---|---|
-| XceptionNet | 4.55 | 155 | 8 | 119 | 49 |
-| DeiT-Small | 4.24 | 159 | 16 | 186 | 67 |
-| MobileViT-S | 1.42 | 114 | 20 | 192 | 30 |
-
-![Video AUC per test set](results/figures/auc_by_test_set.png)
-<!-- /RESULTS -->
+The full method, results and discussion are in the paper (`paper/`). This repository holds the code, the exact commands and the result files.
 
 ## Repository layout
 
-| Path | What it is |
-|---|---|
-| `dfd/config.py` | All settings in one place (frames, crop size, learning rate, models) |
-| `dfd/data.py` | Builds the list of videos with labels and splits for each dataset |
-| `dfd/faces.py` | Reads frames from a video and crops the face with MTCNN |
-| `dfd/extract.py` | Step 1: face crops for every video, saved as zip + CSV |
-| `dfd/train.py` | Step 2: trains one model and scores every test crop |
-| `dfd/evaluate.py` | Step 3: AUC, balanced accuracy, F1, bootstrap intervals, frames ablation |
-| `dfd/speed.py` | Step 4: parameters, GFLOPs and speed (face crops per second) |
-| `dfd/figures.py` | Step 5: figures for the paper |
-| `app/app.py` | Demo web app (Gradio) |
-| `kaggle/` | Kaggle job definitions (we trained on a free Kaggle T4 GPU) |
-| `results/` | Result tables, figures and the per-video scores of every run |
-| `models/` | Trained weights go here (not in git, see below) |
+```
+src/
+  common.py          constants (224 px crops, 16 frames, ImageNet mean/std), seeding
+  index_videos.py    step 1  list all videos with label, split, group (official FF++ splits in splits/)
+  extract_faces.py   step 2  16 evenly spaced frames -> MTCNN (conf >= 0.9) -> largest face, 20 % margin -> 224x224 PNG
+  build_manifest.py  step 3  crops.csv + extraction report (detection rate, quality gate)
+  data.py            crop dataset, augmentation (training only), class-weighted sampler
+  models.py          XceptionNet, DeiT-Small (+ linear probe), MobileViT-S through timm
+  train.py           step 4  fine-tune on FF++ train, select on FF++ val, freeze the decision threshold on val
+  evaluate.py        step 5  one evaluation per test set: AUC, balanced acc., precision, recall, F1, PR-AUC, bootstrap CI
+  demo.py            score one video: verdict, timing, contact sheet
+  speed.py           parameters, FLOPs, latency, FPS (CPU and GPU)
+  aggregate.py       step 6  tables and figures from results/
+splits/              official FaceForensics++ train/val/test source-video lists (from ondyari/FaceForensics)
+notebooks/kaggle_pipeline.ipynb   the same steps as one Kaggle notebook
+tests/               synthetic-data smoke test (no real data needed)
+results/             result files produced by the runs (CSV / JSON / PNG; no model weights)
+paper/               IEEE-style final paper
+```
+
+## Data (not stored here; use under each dataset's terms of use)
+
+| Dataset | Role | Where we read it (Kaggle) | Videos (real / fake) |
+|---|---|---|---|
+| FaceForensics++ c23 | train / val / in-dataset test | dataset `xdxd003/ff-c23`; official source: https://github.com/ondyari/FaceForensics (access form) | 1,000 / 4,000 (Deepfakes, Face2Face, FaceSwap, NeuralTextures) |
+| Celeb-DF v2 | unseen test | dataset `reubensuju/celeb-df-v2`; official source: https://github.com/yuezunli/celeb-deepfakeforensics | 890 / 5,639 in total; we extract and use only the 518 official test videos (178 / 340) |
+| DFDC public sample | unseen test | competition `deepfake-detection-challenge`, folder `train_sample_videos` (accept the rules) | 77 / 323 (76 / 314 after face filtering) |
+
+Splits: FF++ uses the official 720 / 140 / 140 split by source video (`splits/*.json`), so a source video and every fake made from it stay in one split. Celeb-DF and DFDC are never used for training, tuning or threshold choice.
 
 ## Setup
 
-Python 3.10 or newer.
+Kaggle (what we used): create a notebook, accelerator **GPU T4**, internet **on**, add the three inputs above.
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install torch torchvision timm opencv-python pandas scikit-learn pillow matplotlib requests gradio
-pip install --no-deps facenet-pytorch   # --no-deps stops it from downgrading torch
+git clone https://github.com/<team-account>/<repo-name>.git && cd <repo-name>
+pip install -r requirements.txt
+pip install --no-deps facenet-pytorch      # MTCNN; --no-deps keeps the installed torch
 ```
 
-## Data
+Python 3.10+, PyTorch 2.x, timm 1.x. A CUDA GPU is needed for face extraction and training at the planned scale; everything also runs on CPU for small tests.
 
-The datasets are not in this repository (size and license). All three are on Kaggle:
+## Reproduce
 
-| Dataset | Use | Kaggle source | How to get access |
-|---|---|---|---|
-| FaceForensics++ c23 | train / validation / test | [`xdxd003/ff-c23`](https://www.kaggle.com/datasets/xdxd003/ff-c23) | Kaggle account. Official release: request form at [github.com/ondyari/FaceForensics](https://github.com/ondyari/FaceForensics) |
-| Celeb-DF v2 | test only | [`reubensuju/celeb-df-v2`](https://www.kaggle.com/datasets/reubensuju/celeb-df-v2) | Kaggle account. Official release: [github.com/yuezunli/celeb-deepfakeforensics](https://github.com/yuezunli/celeb-deepfakeforensics) |
-| DFDC public sample (400 labelled clips) | test only | [Deepfake Detection Challenge](https://www.kaggle.com/competitions/deepfake-detection-challenge/data) | Join the competition (accept the rules) |
-
-Splits: FF++ uses the official 720/140/140 split by source video (downloaded by `dfd/data.py` from the
-FF++ GitHub repository), so all four fakes of a video stay in the same split. Celeb-DF uses the official
-518-video test list; the other 6,011 videos are reported as a secondary "all videos" test. DFDC uses all
-400 labelled clips of the public sample. FF++ c40 is simulated by re-encoding the c23 test videos with
-H.264 at CRF 40, because the Kaggle copy only has c23.
-
-## How to reproduce
-
-### Option A: on Kaggle (what we did)
-
-1. Get a Kaggle API token (Kaggle > Settings > API) and `pip install kaggle`.
-2. Change `USER` in `kaggle/make_kernels.py` and `kaggle/upload_code.sh` to your Kaggle user name.
-3. Upload the code and create the job folders:
-   ```bash
-   sh kaggle/upload_code.sh create
-   python kaggle/make_kernels.py
-   ```
-4. Run the face extraction jobs (Kaggle allows two GPU jobs at a time):
-   ```bash
-   kaggle kernels push -p kaggle/kernels/dfd-extract-trainval
-   kaggle kernels push -p kaggle/kernels/dfd-extract-test
-   kaggle kernels push -p kaggle/kernels/dfd-extract-celeb-rest
-   ```
-5. When they finish, run the training jobs:
-   ```bash
-   kaggle kernels push -p kaggle/kernels/dfd-train-deit
-   kaggle kernels push -p kaggle/kernels/dfd-train-mobilevit
-   kaggle kernels push -p kaggle/kernels/dfd-train-xception
-   kaggle kernels push -p kaggle/kernels/dfd-train-ablations
-   ```
-6. Download the small output files of each training job into `results/predictions/`:
-   ```bash
-   kaggle kernels output virenkadam/dfd-train-deit -p results/predictions --file-pattern '.*\.(csv|json)$'
-   ```
-   and the weights of seed 0 into `models/` (for the demo):
-   ```bash
-   kaggle kernels output virenkadam/dfd-train-deit -p models --file-pattern 'deit_small_s0\.pt$'
-   ```
-
-### Option B: on your own GPU
+Paths below assume Kaggle inputs under `/kaggle/input`. `notebooks/kaggle_pipeline.ipynb` runs exactly these commands.
 
 ```bash
-python -m dfd.extract --input data --out crops --sets ffpp_train ffpp_val ffpp_test ffpp_test_c40 celeb_test celeb_rest dfdc --hash-check
-python -m dfd.train --crops crops --out results/predictions --model deit_small --seeds 0 1 2 --save-model
-python -m dfd.train --crops crops --out results/predictions --model mobilevit_s --seeds 0 1 2 --save-model
-python -m dfd.train --crops crops --out results/predictions --model xception --seeds 0 1 2 --save-model
-python -m dfd.train --crops crops --out results/predictions --model deit_small --probe --seeds 0
-python -m dfd.train --crops crops --out results/predictions --model deit_small --scratch --seeds 0
-python -m dfd.train --crops crops --out results/predictions --model mobilevit_s --scratch --seeds 0
-```
-`data/` is the folder where the three datasets are unpacked (any layout; the scripts search for the
-folder names). For a quick test on a few videos, add `--limit 10` to `extract` and `--limit 64 --epochs 1`
-to `train`.
+# 1. index (prints counts: expect FF++ 5000, Celeb-DF 6529 with 518 official-test matches, DFDC 400)
+python -m src.index_videos --ffpp-root <ff-c23> --celebdf-root <celeb-df-v2> --dfdc-root <dfdc> --out work/videos.csv
+# keep only the 518 official Celeb-DF test videos (saves about 2 GPU hours)
+python -c "import pandas as pd; v=pd.read_csv('work/videos.csv'); v=v[(v.dataset!='celebdf')|v.official_test]; v.to_csv('work/videos.csv',index=False)"
 
-### Evaluation, figures and speed (any computer, a few minutes)
+# 2. face crops: 16 frames per video, resumable (about 2.3 hours on a T4 for 5,918 videos, 1.3 s per video)
+python -m src.extract_faces --videos work/videos.csv --out work/crops
+
+# 3. manifest + extraction report
+python -m src.build_manifest --videos work/videos.csv --log work/extract_log.jsonl --out work/crops.csv --report results/extraction_report.csv
+
+# 4. train (repeat for xception, deit_small, mobilevit_s and seeds 0 1); the paper used 5 epochs
+python -m src.train --model deit_small --seed 0 --epochs 5 --crops work/crops.csv --out runs/deit_small_s0
+
+# 5. evaluate once on every test set (frozen validation threshold)
+python -m src.evaluate --run runs/deit_small_s0 --crops work/crops.csv --out results/deit_small_s0
+
+# 6. speed and summary tables / figures
+python -m src.speed --out results/speed.json
+python -m src.aggregate --results results
+python -m src.compare --results results --out results/paired_bootstrap.csv   # paired bootstrap of AUC differences
+```
+
+Training settings (defaults in `src/train.py`): AdamW, lr 1e-4, weight decay 0.05, batch 32, 5 epochs (the code default is 10), 1 warm-up epoch then cosine decay,
+binary cross-entropy, mixed precision, class-weighted sampling, early stopping after 3 epochs without validation-AUC gain; checkpoint with the best FF++ validation frame AUC is kept.
+Augmentation (training only, both classes): horizontal flip, colour jitter, random JPEG quality 40-95, Gaussian blur, random erasing. Video score = mean frame probability.
+
+Ablations (planned in Phase 2; the code supports them but they were **not run** for the reported results):
 
 ```bash
-python -m dfd.evaluate --preds results/predictions --out results
-python -m dfd.figures --results results
-python -m dfd.speed --out results/speed_cpu.csv --devices cpu
+python -m src.train --model deit_small --seed 0 --frames 4  --crops work/crops.csv --out runs/deit_small_f4_s0   # also 8
+python -m src.train --model deit_small --seed 0 --no-pretrained --crops work/crops.csv --out runs/deit_small_scratch_s0
+python -m src.train --model deit_small_linear --seed 0 --crops work/crops.csv --out runs/deit_small_linear_s0
 ```
 
-Expected outputs in `results/`:
+Time on a free Kaggle T4 (measured): extraction 135 min once; training per epoch about 4.1 min (DeiT-Small), 5.0 min (MobileViT-S) and 6.7 min (XceptionNet), so 5 epochs take 20 to 35 min per model and seed.
 
-| File | Content |
-|---|---|
-| `metrics_summary.csv` | One row per model and test set: AUC (frame, video), 95% bootstrap interval, balanced accuracy, F1, mean and std over seeds |
-| `metrics_per_run.csv` | The same for every single run (seed) |
-| `frames_ablation.csv` | Video AUC with 4, 8, 16 and 32 frames per video |
-| `training_runs.csv` | Best epoch, validation AUC, training time and size of every run |
-| `thresholds.json` | Decision threshold of each run, chosen on FF++ validation only |
-| `video_scores.csv` | Score of every test video, for the ROC curves (not in git, 13 MB) |
-| `speed_*.csv` | Parameters, GFLOPs, latency and crops per second |
-| `figures/` | Figures used in the paper |
+## Expected outputs
+
+* `work/crops.csv` (94,353 crops from 5,908 videos), `results/extraction_report.csv` (faces found per dataset; datasets above 10 % excluded videos trigger the fallback detector).
+* `runs/<model>_s<seed>/` with `best.pt`, `history.json`, `run.json` (validation AUC and the frozen threshold). Weights are not committed.
+* `results/<model>_s<seed>/metrics.json` and `<set>_video_preds.csv` for `ff_test_c23`, `celebdf_official`, `dfdc_sample` (`celebdf_all` repeats `celebdf_official` here because only the 518 official videos were extracted).
+* `results/summary.md`, `summary.csv`, `all_runs.csv`, `fig_video_auc.png`, `fig_roc_*.png`, `speed.json`.
+
+## Smoke test (no data needed)
+
+```bash
+bash tests/smoke_test.sh     # builds a tiny synthetic dataset and runs all steps on CPU in a few minutes
+```
+
+The numbers it prints are not results: the synthetic fakes are trivially separable.
 
 ## Demo
 
-Put the weights (`deit_small_s0.pt`, `mobilevit_s_s0.pt`, `xception_s0.pt`) in `models/`, then:
+Score one video with a trained model (needs `runs/<model>_s<seed>/best.pt` and `run.json` from step 4):
 
 ```bash
-python app/app.py
+python -m src.demo --video clip.mp4 --run runs/mobilevit_s_s0 [runs/deit_small_s0 runs/xception_s0] --out demo.png
 ```
 
-Open http://127.0.0.1:7860, pick a model (MobileViT-S by default, the best on unseen data), and upload a
-short video or a photo with a face. The app shows:
+It samples 16 frames, crops faces with MTCNN, scores each crop, prints the verdict (mean frame probability against the threshold frozen on FF++ validation: FAKE or REAL), the model time and crops/s, and saves a contact sheet of the crops (`demo.png`). The same cell is at the end of the Kaggle notebook.
 
-- the verdict: **FAKE** if the mean fake probability is above the model's FF++ validation threshold,
-  **UNCERTAIN (leans fake)** if it is between 0.5 and that threshold, **REAL** below 0.5;
-- how many frames look fake, a chart of every frame's score and the face crops the model saw;
-- the verdict of every downloaded model on the same faces, and the speed on your computer.
+## Results
 
-## Training details
+Mean of two seeds (0 and 1), 5 epochs, trained on FF++ c23 only. Full tables: `results/summary.md`, `results/all_runs.csv`, `results/paired_bootstrap.csv`; discussion in Sections IV and V of the paper.
 
-AdamW, learning rate 1e-4 (1e-3 for the linear probe), weight decay 0.05, batch size 32, up to 10 epochs
-with one warm-up epoch and cosine decay, early stopping after 3 epochs without a better validation AUC,
-binary cross-entropy with weighted sampling (real crops are 1 in 5), mixed precision, seeds 0, 1 and 2.
-Training augmentation: horizontal flip, color jitter, random JPEG quality 40-95, Gaussian blur and random
-erasing, on both classes. The checkpoint with the best FF++ validation AUC is used for all tests, and the
-REAL/FAKE threshold is chosen on FF++ validation, then kept fixed for every test set.
+| Model | FF++ test (video AUC) | Celeb-DF v2 official (video AUC) | DFDC sample (video AUC) | Params (M) | GFLOPs | GPU FPS b1 / b32 | CPU FPS b1 (2 threads) |
+|---|---|---|---|---|---|---|---|
+| XceptionNet | 0.988 | 0.844 | 0.801 | 20.8 | 9.1 | 157 / 226 | 8.1 |
+| DeiT-Small | 0.981 | 0.851 | 0.846 | 21.7 | 8.5 | 131 / 364 | 15.9 |
+| MobileViT-S | 0.990 | 0.857 | 0.841 | 4.9 | 2.8 | 109 / 492 | 20.9 |
 
-## Notes
+The transformers are at least as good as the CNN on both unseen sets (about 0.04 AUC higher on DFDC; within noise on Celeb-DF), at lower or equal cost. With two seeds and 390 to 518 test videos the differences are small relative to the uncertainty, so we do not claim a general advantage. Primary metric is AUC-ROC with a 95 % bootstrap confidence interval over videos; accuracy alone is not used because an always-"fake" detector already scores 65.6 % to 80.5 % on these test sets.
 
-- No dataset files, face crops or model weights are committed. The Kaggle token stays in `~/.kaggle/`.
-- The Phase 3 exploratory analysis notebook is in `notebooks/phase3_eda.ipynb`.
+## Limitations
+
+* DFDC is the 400-clip public sample (76 real clips after face filtering), so its AUC is noisy; comparison with DeepfakeBench is approximate.
+* FF++ and Celeb-DF both draw on YouTube footage; a shared source cannot be fully ruled out.
+* Single-frame models with no temporal module, no ensembles and no distillation, on purpose.
+* Training budget is limited to the free Kaggle GPU quota: two seeds, 5 epochs, no ablations, FF++ c40 not evaluated.
+* Only the 518 official Celeb-DF test videos were used.
+
+## Ethics and licence
+
+The datasets contain real people's faces and are used under their terms of use; they are not redistributed here and the Kaggle notebooks stay private.
+Code is released under the MIT licence (see `LICENSE`).

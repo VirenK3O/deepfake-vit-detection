@@ -1,24 +1,10 @@
-# Python
-.venv/
-__pycache__/
-*.pyc
-
-# Data, crops, model weights and other large files stay out of git
-data/
-crops/
-*.zip
+work/
+runs/
 *.pt
 *.pth
+__pycache__/
+.ipynb_checkpoints/
 *.mp4
-# Per-crop and per-video scores are 11-13 MB each; dfd/evaluate.py rebuilds the summaries from them
-results/predictions/pred_*.csv
-results/video_scores.csv
-
-# Secrets
+*.zip
 kaggle.json
-access_token
 .env
-
-.DS_Store
-*.log
-.claude/
