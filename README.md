@@ -25,7 +25,7 @@ src/
   speed.py           parameters, FLOPs, latency, FPS (CPU and GPU)
   aggregate.py       step 6  tables and figures from results/
 splits/              official FaceForensics++ train/val/test source-video lists (from ondyari/FaceForensics)
-notebooks/kaggle_pipeline.ipynb   the same steps as one Kaggle notebook
+notebooks/notebookb16276d917.ipynb   the same steps as one Kaggle notebook
 tests/               synthetic-data smoke test (no real data needed)
 results/             result files produced by the runs (CSV / JSON / PNG; no model weights)
 paper/               IEEE-style final paper
@@ -46,7 +46,7 @@ Splits: FF++ uses the official 720 / 140 / 140 split by source video (`splits/*.
 Kaggle (what we used): create a notebook, accelerator **GPU T4**, internet **on**, add the three inputs above.
 
 ```bash
-git clone https://github.com/<team-account>/<repo-name>.git && cd <repo-name>
+git clone https://github.com/VirenK3O/deepfake-vit-detection.git && cd deepfake-vit-detection
 pip install -r requirements.txt
 pip install --no-deps facenet-pytorch      # MTCNN; --no-deps keeps the installed torch
 ```
@@ -55,7 +55,7 @@ Python 3.10+, PyTorch 2.x, timm 1.x. A CUDA GPU is needed for face extraction an
 
 ## Reproduce
 
-Paths below assume Kaggle inputs under `/kaggle/input`. `notebooks/kaggle_pipeline.ipynb` runs exactly these commands.
+Paths below assume Kaggle inputs under `/kaggle/input`. `notebooks/notebookb16276d917.ipynb` runs exactly these commands.
 
 ```bash
 # 1. index (prints counts: expect FF++ 5000, Celeb-DF 6529 with 518 official-test matches, DFDC 400)
@@ -126,11 +126,11 @@ Mean of two seeds (0 and 1), 5 epochs, trained on FF++ c23 only. Full tables: `r
 
 | Model | FF++ test (video AUC) | Celeb-DF v2 official (video AUC) | DFDC sample (video AUC) | Params (M) | GFLOPs | GPU FPS b1 / b32 | CPU FPS b1 (2 threads) |
 |---|---|---|---|---|---|---|---|
-| XceptionNet | 0.988 | 0.844 | 0.801 | 20.8 | 9.1 | 157 / 226 | 8.1 |
-| DeiT-Small | 0.981 | 0.851 | 0.846 | 21.7 | 8.5 | 131 / 364 | 15.9 |
-| MobileViT-S | 0.990 | 0.857 | 0.841 | 4.9 | 2.8 | 109 / 492 | 20.9 |
+| XceptionNet | 0.988 | 0.843 | 0.801 | 20.8 | 9.1 | 147 / 165 | 8.7 |
+| DeiT-Small | 0.981 | 0.833 | 0.848 | 21.7 | 8.5 | 132 / 264 | 16.5 |
+| MobileViT-S | 0.990 | 0.857 | 0.840 | 4.9 | 2.8 | 114 / 395 | 20.8 |
 
-The transformers are at least as good as the CNN on both unseen sets (about 0.04 AUC higher on DFDC; within noise on Celeb-DF), at lower or equal cost. With two seeds and 390 to 518 test videos the differences are small relative to the uncertainty, so we do not claim a general advantage. Primary metric is AUC-ROC with a 95 % bootstrap confidence interval over videos; accuracy alone is not used because an always-"fake" detector already scores 65.6 % to 80.5 % on these test sets.
+Both transformers are about 0.04 to 0.05 AUC above the CNN on DFDC. On Celeb-DF, MobileViT-S is slightly above the CNN and DeiT-Small slightly below; these gaps are within seed noise. At the threshold frozen on FF++ validation, MobileViT-S catches 74 % of Celeb-DF fakes, against 39 % for XceptionNet and 44 % for DeiT-Small. With two seeds and 390 to 518 test videos the differences are small relative to the uncertainty, so we do not claim a general advantage. Primary metric is AUC-ROC with a 95 % bootstrap confidence interval over videos; accuracy alone is not used because an always-"fake" detector already scores 65.6 % to 80.5 % on these test sets.
 
 ## Limitations
 
