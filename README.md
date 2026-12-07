@@ -124,7 +124,7 @@ It samples 16 frames, crops faces with MTCNN, scores each crop, prints the verdi
 Web app (the live demo in class): upload a video or a photo in the browser.
 
 ```bash
-pip install gradio facenet-pytorch
+pip install gradio facenet-pytorch pillow-heif
 python app/app.py          # then open http://127.0.0.1:7860
 ```
 

@@ -10,7 +10,7 @@ The threshold comes from FF++ only, so on videos from other sources it is often 
 strict; the UNCERTAIN band makes that visible.
 
 Run from the repository folder (needs runs/<model>_s<seed>/best.pt and run.json):
-    pip install gradio facenet-pytorch
+    pip install gradio facenet-pytorch pillow-heif
     python app/app.py
 then open http://127.0.0.1:7860 in a browser.
 """
@@ -27,6 +27,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 import torch
 from PIL import Image
+
+try:                                  # lets Pillow open iPhone photos (.heic)
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+except ImportError:
+    pass
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
