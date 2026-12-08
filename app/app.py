@@ -177,4 +177,4 @@ with gr.Blocks(title="Deepfake detector") as demo:
     image_button.click(analyse_image, [image, choice], outputs)
 
 if __name__ == "__main__":
-    demo.launch()
+    demo.launch(footer_links=[])          # hide the Gradio footer links
