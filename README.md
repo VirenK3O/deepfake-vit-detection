@@ -7,7 +7,7 @@ video-level deepfake detection on face crops. All models are fine-tuned from Ima
 tested, without retraining, on FF++ (in-dataset) and on **Celeb-DF v2** and the **DFDC public sample** (cross-dataset).
 The question is whether a transformer matches or beats the CNN on unseen datasets while meeting a real-time speed target.
 
-The full method, results and discussion are in the paper (`paper/`). This repository holds the code, the exact commands and the result files.
+This repository holds the code, the exact commands and the result files.
 
 ## Repository layout
 
@@ -29,7 +29,6 @@ splits/              official FaceForensics++ train/val/test source-video lists 
 notebooks/notebookb16276d917.ipynb   the same steps as one Kaggle notebook
 tests/               synthetic-data smoke test (no real data needed)
 results/             result files produced by the runs (CSV / JSON / PNG; no model weights)
-paper/               IEEE-style final paper
 ```
 
 ## Data (not stored here; use under each dataset's terms of use)
@@ -70,7 +69,7 @@ python -m src.extract_faces --videos work/videos.csv --out work/crops
 # 3. manifest + extraction report
 python -m src.build_manifest --videos work/videos.csv --log work/extract_log.jsonl --out work/crops.csv --report results/extraction_report.csv
 
-# 4. train (repeat for xception, deit_small, mobilevit_s and seeds 0 1); the paper used 5 epochs
+# 4. train (repeat for xception, deit_small, mobilevit_s and seeds 0 1); we used 5 epochs
 python -m src.train --model deit_small --seed 0 --epochs 5 --crops work/crops.csv --out runs/deit_small_s0
 
 # 5. evaluate once on every test set (frozen validation threshold)
@@ -132,7 +131,7 @@ It uses the same frames, face crops and models as `src.demo` (all runs found in 
 
 ## Results
 
-Mean of two seeds (0 and 1), 5 epochs, trained on FF++ c23 only. Full tables: `results/summary.md`, `results/all_runs.csv`, `results/paired_bootstrap.csv`; discussion in Sections IV and V of the paper.
+Mean of two seeds (0 and 1), 5 epochs, trained on FF++ c23 only. Full tables: `results/summary.md`, `results/all_runs.csv`, `results/paired_bootstrap.csv`.
 
 | Model | FF++ test (video AUC) | Celeb-DF v2 official (video AUC) | DFDC sample (video AUC) | Params (M) | GFLOPs | GPU FPS b1 / b32 | CPU FPS b1 (2 threads) |
 |---|---|---|---|---|---|---|---|
