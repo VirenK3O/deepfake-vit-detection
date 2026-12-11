@@ -9,6 +9,19 @@ The question is whether a transformer matches or beats the CNN on unseen dataset
 
 This repository holds the code, the exact commands and the result files.
 
+![Video-level AUC of the three models on each test set](results/fig_video_auc.png)
+
+## How it works
+
+1. Take 16 evenly spaced frames from each video.
+2. Find the face in each frame with MTCNN and crop it to 224 x 224.
+3. Score each face crop with the model (probability that it is fake).
+4. Average the 16 scores into one video score and compare it with a threshold chosen on FF++ validation.
+5. Train on FaceForensics++ only, then test on Celeb-DF and DFDC, which the models never saw.
+
+**Main finding:** every model loses 0.13 to 0.19 AUC on unseen datasets. The transformers beat the CNN on DFDC and tie on Celeb-DF,
+and MobileViT-S does this with 4.9 M parameters at 20.8 face crops per second on CPU.
+
 ## Repository layout
 
 ```
@@ -26,7 +39,7 @@ app/app.py           web app for the live demo (Gradio)
   speed.py           parameters, FLOPs, latency, FPS (CPU and GPU)
   aggregate.py       step 6  tables and figures from results/
 splits/              official FaceForensics++ train/val/test source-video lists (from ondyari/FaceForensics)
-notebooks/notebookb16276d917.ipynb   the same steps as one Kaggle notebook
+notebooks/deepfake_detection_kaggle.ipynb   the same steps as one Kaggle notebook
 tests/               synthetic-data smoke test (no real data needed)
 results/             result files produced by the runs (CSV / JSON / PNG; no model weights)
 ```
@@ -55,7 +68,7 @@ Python 3.10+, PyTorch 2.x, timm 1.x. A CUDA GPU is needed for face extraction an
 
 ## Reproduce
 
-Paths below assume Kaggle inputs under `/kaggle/input`. `notebooks/notebookb16276d917.ipynb` runs exactly these commands.
+Paths below assume Kaggle inputs under `/kaggle/input`. `notebooks/deepfake_detection_kaggle.ipynb` runs exactly these commands.
 
 ```bash
 # 1. index (prints counts: expect FF++ 5000, Celeb-DF 6529 with 518 official-test matches, DFDC 400)
